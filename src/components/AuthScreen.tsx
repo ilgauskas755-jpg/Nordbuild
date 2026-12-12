@@ -569,7 +569,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             setErrorMsg('');
                             setForcePasswordForm(true);
                           }}
-                          className="inline-flex min-h-[38px] w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white"
+                          className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border border-slate-400 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-500 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-400 dark:hover:text-white"
                         >
                           Prisijungti el. paštu ir slaptažodžiu
                         </button>
