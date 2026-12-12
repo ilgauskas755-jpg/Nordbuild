@@ -4,14 +4,15 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  HelpCircle,
   KeyRound,
   Lock,
   Mail,
   MonitorSmartphone,
   Moon,
   ShieldCheck,
-  Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
 import React, {useEffect, useState} from 'react';
 import {COMPANY_INFO} from '../data/seedData';
@@ -49,6 +50,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onLocalLogin,
 }) => {
   const [showIntro, setShowIntro] = useState<boolean>(initialShowIntro);
+  const [showLoginHelp, setShowLoginHelp] = useState<boolean>(false);
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -271,11 +273,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="fixed top-[calc(1rem+env(safe-area-inset-top))] right-4 z-20 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowIntro(true)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white/90 px-3 text-xs font-medium text-slate-600 backdrop-blur-xs transition-colors hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:text-white"
+                onClick={() => setShowLoginHelp(true)}
+                aria-label="Informacija kaip prisijungti"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white/90 px-3 text-xs font-medium text-slate-700 backdrop-blur-xs transition-colors hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200 dark:hover:text-white"
               >
-                <Sparkles className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-                <span className="hidden sm:inline">Įvadas</span>
+                <HelpCircle className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+                <span>Kaip prisijungti</span>
               </button>
               <button
                 type="button"
@@ -770,6 +773,95 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 )}
               </section>
             </div>
+
+            {showLoginHelp && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="login-help-title"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setShowLoginHelp(false);
+                }}
+              >
+                <div className="nb-fade-up w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+                    <div>
+                      <span className="font-mono text-[11px] font-semibold tracking-wider text-teal-700 uppercase dark:text-teal-400">
+                        Prisijungimo informacija
+                      </span>
+                      <h2
+                        id="login-help-title"
+                        className="mt-0.5 font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white"
+                      >
+                        Kaip prisijungti prie sistemos
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginHelp(false)}
+                      aria-label="Uždaryti informaciją"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <ol className="mt-4 space-y-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <li className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        1. El. paštu ir slaptažodžiu
+                      </div>
+                      <p className="mt-1">
+                        Įveskite savo registruotą darbo el. pašto adresą ir
+                        slaptažodį. Jei slaptažodį pamiršote, paspauskite
+                        „Pamiršote slaptažodį?“.
+                      </p>
+                    </li>
+                    <li className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        2. Face ID / Passkey (biometrinis prisijungimas)
+                      </div>
+                      <p className="mt-1">
+                        Jei šiame įrenginyje jau sukūrėte Face ID arba Passkey
+                        raktą (Kabinete), galite prisijungti vienu paspaudimu.
+                        Naujame įrenginyje pirmą kartą prisijunkite el. paštu ir
+                        slaptažodžiu.
+                      </p>
+                    </li>
+                    <li className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        3. Kyla klausimų arba neturite prieigos?
+                      </div>
+                      <p className="mt-1">
+                        Jei neturite paskyros arba kyla prisijungimo nesklandumų,
+                        paspauskite žemiau esantį mygtuką ir parašykite
+                        sistemos administratoriui.
+                      </p>
+                    </li>
+                  </ol>
+
+                  <div className="mt-5 flex flex-col gap-2">
+                    <a
+                      href={`mailto:${COMPANY_INFO.adminEmail}?subject=${encodeURIComponent(
+                        'NORDBUILD apskaita – klausimas dėl prisijungimo'
+                      )}`}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#0A192B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#132C4A] dark:bg-teal-700 dark:hover:bg-teal-800"
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      <span>Siųsti klausimą administratoriui</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginHelp(false)}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      Uždaryti
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
         </main>
       )}
     </div>
