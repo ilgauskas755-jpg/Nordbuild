@@ -24,9 +24,6 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {AuthScreen} from './components/AuthScreen';
-import {JournalSection} from './components/JournalSection';
-import {OverviewSection} from './components/OverviewSection';
 import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallButton';
 import {
   COMPANY_INFO,
@@ -69,6 +66,19 @@ import {
 import {resetMobileViewportZoom} from './utils/mobileViewport';
 import {calculateForecast2026, DEFAULT_TAX_PROFILE} from './utils/taxEngine';
 
+const AuthScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({default: m.AuthScreen}))
+);
+const OverviewSection = lazy(() =>
+  import('./components/OverviewSection').then((m) => ({
+    default: m.OverviewSection,
+  }))
+);
+const JournalSection = lazy(() =>
+  import('./components/JournalSection').then((m) => ({
+    default: m.JournalSection,
+  }))
+);
 const TaxSection = lazy(() =>
   import('./components/TaxSection').then((m) => ({default: m.TaxSection}))
 );
@@ -267,6 +277,9 @@ export default function App() {
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    () => initialSession !== null
+  );
+  const [authBootstrapped, setAuthBootstrapped] = useState<boolean>(
     () => initialSession !== null
   );
   const [showIntroOnAuth, setShowIntroOnAuth] = useState<boolean>(
@@ -551,6 +564,7 @@ export default function App() {
       }
     } finally {
       setIsRefreshing(false);
+      setAuthBootstrapped(true);
     }
   }, []);
 
@@ -1069,17 +1083,28 @@ export default function App() {
   );
 
   if (!isAuthenticated) {
+    if (!authBootstrapped) {
+      return (
+        <div className="min-h-[100dvh] bg-[#F6F8FB] dark:bg-[#070D17]" />
+      );
+    }
     return (
-      <AuthScreen
-        initialShowIntro={showIntroOnAuth}
-        darkMode={darkMode}
-        hasCloudflareAuth={hasCloudflareAuth}
-        onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
-        onCloudflareAuthenticated={async () => {
-          await refreshCloudflare(true);
-        }}
-        onLocalLogin={handleLocalLogin}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-[100dvh] bg-[#F6F8FB] dark:bg-[#070D17]" />
+        }
+      >
+        <AuthScreen
+          initialShowIntro={showIntroOnAuth}
+          darkMode={darkMode}
+          hasCloudflareAuth={hasCloudflareAuth}
+          onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
+          onCloudflareAuthenticated={async () => {
+            await refreshCloudflare(true);
+          }}
+          onLocalLogin={handleLocalLogin}
+        />
+      </Suspense>
     );
   }
 
@@ -1407,62 +1432,78 @@ export default function App() {
             }`}
           >
             {activeTab === 'overview' && (
-              <OverviewSection
-                year={year}
-                availableYears={availableYears}
-                onYearChange={setYear}
-                periodLabel={periodLabel}
-                periodRecords={periodRecords}
-                role={role}
-                isVertical={isVertical}
-                onFilterJournal={handleOverviewFilter}
-                onPreviewDoc={openPreview}
-                onOpenMissing={() => setMissingModalOpen(true)}
-                onOpenBalance={() => setBalanceModalOpen(true)}
-                onOpenIssue={() => setIssueModal({open: true, kind: 'invoice'})}
-                onOpenDocuments={() => setActiveTab('documents')}
-              />
+              <Suspense
+                fallback={
+                  <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+                    Kraunama apžvalga…
+                  </div>
+                }
+              >
+                <OverviewSection
+                  year={year}
+                  availableYears={availableYears}
+                  onYearChange={setYear}
+                  periodLabel={periodLabel}
+                  periodRecords={periodRecords}
+                  role={role}
+                  isVertical={isVertical}
+                  onFilterJournal={handleOverviewFilter}
+                  onPreviewDoc={openPreview}
+                  onOpenMissing={() => setMissingModalOpen(true)}
+                  onOpenBalance={() => setBalanceModalOpen(true)}
+                  onOpenIssue={() => setIssueModal({open: true, kind: 'invoice'})}
+                  onOpenDocuments={() => setActiveTab('documents')}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'journal' && (
-              <JournalSection
-                records={periodRecords}
-                year={year}
-                availableYears={availableYears}
-                yearRecords={yearRecords}
-                periodLabel={periodLabel}
-                role={role}
-                isVertical={isVertical}
-                typeFilter={typeFilter}
-                paymentFilter={paymentFilter}
-                searchQuery={searchQuery}
-                onTypeFilterChange={setTypeFilter}
-                onPaymentFilterChange={setPaymentFilter}
-                onSearchChange={setSearchQuery}
-                onResetFilters={() => {
-                  setTypeFilter('');
-                  setPaymentFilter('');
-                  setSearchQuery('');
-                }}
-                onAddRecord={() =>
-                  setRecordModalTarget({open: true, record: null})
+              <Suspense
+                fallback={
+                  <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+                    Kraunamas žurnalas…
+                  </div>
                 }
-                onEditRecord={(rec) =>
-                  setRecordModalTarget({open: true, record: rec})
-                }
-                onDeleteRecord={handleDeleteRecord}
-                onTogglePaid={handleTogglePaid}
-                onBulkMarkPaid={handleBulkMarkPaid}
-                onSetDocumentState={handleSetDocumentState}
-                onRefreshRecords={
-                  cloudflareMode ? refreshCloudflare : undefined
-                }
-                isRefreshing={isRefreshing}
-                onPreviewDoc={openPreview}
-                onOpenMissing={() => setMissingModalOpen(true)}
-                onOpenIssue={() => setIssueModal({open: true, kind: 'invoice'})}
-                onOpenTax={() => setActiveTab('taxes')}
-              />
+              >
+                <JournalSection
+                  records={periodRecords}
+                  year={year}
+                  availableYears={availableYears}
+                  yearRecords={yearRecords}
+                  periodLabel={periodLabel}
+                  role={role}
+                  isVertical={isVertical}
+                  typeFilter={typeFilter}
+                  paymentFilter={paymentFilter}
+                  searchQuery={searchQuery}
+                  onTypeFilterChange={setTypeFilter}
+                  onPaymentFilterChange={setPaymentFilter}
+                  onSearchChange={setSearchQuery}
+                  onResetFilters={() => {
+                    setTypeFilter('');
+                    setPaymentFilter('');
+                    setSearchQuery('');
+                  }}
+                  onAddRecord={() =>
+                    setRecordModalTarget({open: true, record: null})
+                  }
+                  onEditRecord={(rec) =>
+                    setRecordModalTarget({open: true, record: rec})
+                  }
+                  onDeleteRecord={handleDeleteRecord}
+                  onTogglePaid={handleTogglePaid}
+                  onBulkMarkPaid={handleBulkMarkPaid}
+                  onSetDocumentState={handleSetDocumentState}
+                  onRefreshRecords={
+                    cloudflareMode ? refreshCloudflare : undefined
+                  }
+                  isRefreshing={isRefreshing}
+                  onPreviewDoc={openPreview}
+                  onOpenMissing={() => setMissingModalOpen(true)}
+                  onOpenIssue={() => setIssueModal({open: true, kind: 'invoice'})}
+                  onOpenTax={() => setActiveTab('taxes')}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'documents' && (

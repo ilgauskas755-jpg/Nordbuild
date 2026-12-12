@@ -13,7 +13,6 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import {AnimatePresence, motion} from 'motion/react';
 import React, {useEffect, useState} from 'react';
 import {COMPANY_INFO} from '../data/seedData';
 import type {UserRole} from '../types/accounting';
@@ -100,7 +99,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     if (!showIntro) return;
     const timer = window.setTimeout(() => {
       setShowIntro(false);
-    }, 2400);
+    }, 1100);
     return () => window.clearTimeout(timer);
   }, [showIntro]);
 
@@ -211,90 +210,63 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="relative min-h-[100dvh] overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070D17] dark:text-slate-100">
-      <AnimatePresence mode="wait">
-        {showIntro ? (
-          <motion.section
-            key="intro"
-            initial={{opacity: 0}}
-            animate={{opacity: 1}}
-            exit={{opacity: 0, transition: {duration: 0.35, ease: 'easeInOut'}}}
-            role="status"
-            aria-label="Sveiki atvykę į NORDBUILD apskaitą"
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#070D17] px-6 text-center text-white"
-          >
-            {/* Architectural Blueprint Hairlines */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-35"
-              style={{
-                backgroundImage:
-                  'linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(197, 162, 103, 0.14) 50%, transparent calc(50% + 0.5px)), linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(15, 118, 110, 0.12) 50%, transparent calc(50% + 0.5px))',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute h-[420px] w-[420px] rounded-full bg-teal-600/10 blur-3xl"
-            />
+      {showIntro ? (
+        <section
+          key="intro"
+          role="status"
+          aria-label="Sveiki atvykę į NORDBUILD apskaitą"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#070D17] px-6 text-center text-white"
+        >
+          {/* Architectural Blueprint Hairlines */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-35"
+            style={{
+              backgroundImage:
+                'linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(197, 162, 103, 0.14) 50%, transparent calc(50% + 0.5px)), linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(15, 118, 110, 0.12) 50%, transparent calc(50% + 0.5px))',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute h-[420px] w-[420px] rounded-full bg-teal-600/10 blur-3xl"
+          />
 
-            <motion.div
-              initial={{opacity: 0, y: 18, scale: 0.94}}
-              animate={{opacity: 1, y: 0, scale: 1}}
-              transition={{duration: 0.75, ease: [0.22, 1, 0.36, 1]}}
-              className="relative z-10 flex w-full max-w-sm flex-col items-center"
-            >
-              <div className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1422] p-2 shadow-2xl">
-                <img
-                  src="/assets/aistudio/logo_69f86500_69f86500.jpg"
-                  alt="NORDBUILD logotipas"
-                  decoding="async"
-                  className="h-36 w-56 rounded-xl object-cover"
-                />
-              </div>
-
-              <motion.div
-                initial={{scaleX: 0}}
-                animate={{scaleX: 1}}
-                transition={{delay: 0.25, duration: 0.55, ease: 'easeOut'}}
-                className="mb-5 h-px w-20 bg-gradient-to-r from-transparent via-[#C5A267] to-transparent"
+          <div className="nb-intro-card relative z-10 flex w-full max-w-sm flex-col items-center">
+            <div className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1422] p-2 shadow-2xl">
+              <img
+                src="/assets/aistudio/logo_69f86500_69f86500.jpg"
+                alt="NORDBUILD logotipas"
+                decoding="async"
+                className="h-36 w-56 rounded-xl object-cover"
               />
+            </div>
 
-              <motion.h1
-                initial={{opacity: 0, y: 8}}
-                animate={{opacity: 1, y: 0}}
-                transition={{delay: 0.35, duration: 0.55}}
-                className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl"
-              >
-                Sveiki atvykę!
-              </motion.h1>
+            <div className="nb-intro-line mb-5 h-px w-20 bg-gradient-to-r from-transparent via-[#C5A267] to-transparent" />
 
-              {/* Progress hairline */}
-              <div className="mt-8 h-0.5 w-44 overflow-hidden rounded-full bg-white/10">
-                <motion.div
-                  initial={{x: '-100%'}}
-                  animate={{x: '0%'}}
-                  transition={{duration: 2.2, ease: 'easeInOut'}}
-                  className="h-full w-full bg-gradient-to-r from-teal-500 to-[#C5A267]"
-                />
-              </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Sveiki atvykę!
+            </h1>
 
-              <button
-                type="button"
-                onClick={() => setShowIntro(false)}
-                className="mt-6 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <span>Praleisti įvadą</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </motion.div>
-          </motion.section>
-        ) : (
-          <motion.main
-            key="login"
-            initial={{opacity: 0, y: 10}}
-            animate={{opacity: 1, y: 0}}
-            transition={{duration: 0.35, ease: 'easeOut'}}
-            className="relative flex min-h-[100dvh] flex-col items-center justify-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6"
-          >
+            {/* Progress hairline */}
+            <div className="mt-8 h-0.5 w-44 overflow-hidden rounded-full bg-white/10">
+              <div className="nb-intro-progress h-full w-full bg-gradient-to-r from-teal-500 to-[#C5A267]" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowIntro(false)}
+              className="mt-6 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <span>Praleisti įvadą</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      ) : (
+        <main
+          key="login"
+          className="nb-fade-up relative flex min-h-[100dvh] flex-col items-center justify-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6"
+        >
             {/* Top-right Controls */}
             <div className="fixed top-[calc(1rem+env(safe-area-inset-top))] right-4 z-20 flex items-center gap-2">
               <button
@@ -792,9 +764,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 )}
               </section>
             </div>
-          </motion.main>
-        )}
-      </AnimatePresence>
+        </main>
+      )}
     </div>
   );
 };

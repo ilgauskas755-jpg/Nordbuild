@@ -75,6 +75,62 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes nb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nb-intro-card {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nb-scale-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nb-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0%);
+  }
+}
+
+.nb-fade-up {
+  animation: nb-fade-up 0.3s ease-out both;
+}
+
+.nb-intro-card {
+  animation: nb-intro-card 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-intro-line {
+  animation: nb-scale-x 0.45s ease-out 0.15s both;
+}
+
+.nb-intro-progress {
+  animation: nb-progress-slide 1s ease-in-out both;
+}
+
 @media print {
   .no-print {
     display: none !important;

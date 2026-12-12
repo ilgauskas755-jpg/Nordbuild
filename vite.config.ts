@@ -155,9 +155,23 @@ export default defineConfig(() => {
           clientsClaim: true,
           navigateFallback: null,
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,woff,woff2}'],
-          globIgnores: ['**/IMG_*', '**/downloads/**', 'index.html'],
+          globIgnores: ['**/pdf*', '**/downloads/**', 'index.html'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: ({url}) => /^\/assets\/pdf/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'pdfjs-on-demand-cache',
+                expiration: {
+                  maxEntries: 6,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
             {
               urlPattern: ({request, url}) =>
                 request.mode === 'navigate' &&
@@ -320,7 +334,6 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules/pdfjs-dist')) return 'pdfjs';
-            if (id.includes('node_modules/motion')) return 'motion';
             if (
               id.includes('node_modules/react/') ||
               id.includes('node_modules/react-dom/')
