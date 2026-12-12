@@ -1,0 +1,6 @@
+{
+  "name": "NORDBUILD apskaita",
+  "description": "Moderni ir išmani MB „Nordbuild“ apskaitos, sąskaitų ir darbų aktų išrašymo, banko išrašų suderinimo bei mokesčių prognozės darbalaukio ir interneto platforma.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
