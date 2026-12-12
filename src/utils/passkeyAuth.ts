@@ -10,6 +10,7 @@ export interface PasskeySummary {
 export interface PasskeyStatus {
   backend: boolean;
   registered: boolean;
+  deviceHasPasskey: boolean;
   passwordHidden: boolean;
   count: number;
 }
@@ -27,8 +28,39 @@ interface LocalPasskeyRecord {
 const LOCAL_PASSKEY_STORAGE_KEY = 'nb-v14-local-passkeys';
 const LOCAL_PASSKEY_HIDE_KEY = 'nb-v14-local-passkey-hide-password';
 const PASSKEY_STATUS_CACHE_KEY = 'nb-v14-passkey-status-cache';
+const DEVICE_PASSKEY_HOST_KEY = 'nb-v14-device-passkey-host';
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', {fatal: true});
+
+function hasDevicePasskeyForHost(): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    const raw = localStorage.getItem(DEVICE_PASSKEY_HOST_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) && parsed.includes(window.location.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function markDevicePasskeyForHost(present: boolean): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const host = window.location.hostname;
+    const raw = localStorage.getItem(DEVICE_PASSKEY_HOST_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    const hosts = Array.isArray(parsed)
+      ? parsed.filter((h): h is string => typeof h === 'string')
+      : [];
+    const next = present
+      ? Array.from(new Set([...hosts, host]))
+      : hosts.filter((h) => h !== host);
+    localStorage.setItem(DEVICE_PASSKEY_HOST_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function writePasskeyStatusCache(status: PasskeyStatus): void {
   try {
@@ -45,9 +77,11 @@ export function getCachedPasskeyStatus(): PasskeyStatus | null {
     const parsed = JSON.parse(raw) as Partial<PasskeyStatus>;
     if (typeof parsed !== 'object' || parsed === null) return null;
     const registered = Boolean(parsed.registered);
+    const deviceHasPasskey = registered && hasDevicePasskeyForHost();
     return {
       backend: Boolean(parsed.backend),
       registered,
+      deviceHasPasskey,
       passwordHidden: registered && Boolean(parsed.passwordHidden),
       count: typeof parsed.count === 'number' ? parsed.count : registered ? 1 : 0,
     };
@@ -473,9 +507,13 @@ export async function fetchPasskeyStatus(): Promise<PasskeyStatus> {
         passwordHidden?: boolean;
       };
       const registered = Boolean(data.registered);
+      if (!registered) {
+        markDevicePasskeyForHost(false);
+      }
       const status: PasskeyStatus = {
         backend: true,
         registered,
+        deviceHasPasskey: registered && hasDevicePasskeyForHost(),
         passwordHidden: registered && Boolean(data.passwordHidden),
         count: registered ? 1 : 0,
       };
@@ -494,9 +532,12 @@ export async function fetchPasskeyStatus(): Promise<PasskeyStatus> {
   } catch {
     hidePref = false;
   }
+  const registered = localAllKeys.length > 0;
+  markDevicePasskeyForHost(registered);
   const status: PasskeyStatus = {
     backend: false,
-    registered: localAllKeys.length > 0,
+    registered,
+    deviceHasPasskey: registered,
     passwordHidden: localAdminKeys.length > 0 && hidePref,
     count: localAllKeys.length,
   };
@@ -523,10 +564,15 @@ export async function listUserPasskeys(
     const keys = Array.isArray(data.keys) ? data.keys : [];
     const passwordHidden = keys.length > 0 && Boolean(data.passwordHidden);
     const cached = getCachedPasskeyStatus();
+    if (keys.length === 0) {
+      markDevicePasskeyForHost(false);
+    }
     if (resolveLocalPasskeyRole(userEmail) === 'admin') {
+      const registered = keys.length > 0 || Boolean(cached?.registered);
       writePasskeyStatusCache({
         backend: true,
-        registered: keys.length > 0 || Boolean(cached?.registered),
+        registered,
+        deviceHasPasskey: registered && hasDevicePasskeyForHost(),
         passwordHidden,
         count: keys.length,
       });
@@ -545,10 +591,13 @@ export async function listUserPasskeys(
   } catch {
     hidePref = false;
   }
+  const registered = localAllKeys.length > 0;
+  markDevicePasskeyForHost(registered);
   const passwordHidden = localAdminKeys.length > 0 && hidePref;
   writePasskeyStatusCache({
     backend: false,
-    registered: localAllKeys.length > 0,
+    registered,
+    deviceHasPasskey: registered,
     passwordHidden,
     count: localAllKeys.length,
   });
@@ -638,6 +687,15 @@ export async function registerUserPasskey(
         await readApiError(verifyRes, 'Nepavyko užregistruoti Face ID rakto')
       );
     }
+    markDevicePasskeyForHost(true);
+    const cached = getCachedPasskeyStatus();
+    writePasskeyStatusCache({
+      backend: true,
+      registered: true,
+      deviceHasPasskey: true,
+      passwordHidden: Boolean(cached?.passwordHidden),
+      count: (cached?.count || 0) + 1,
+    });
     return;
   }
 
@@ -761,6 +819,7 @@ export async function registerUserPasskey(
     lastUsedAt: 0,
   });
   saveLocalPasskeys(all);
+  markDevicePasskeyForHost(true);
 }
 
 export async function revokeUserPasskey(
@@ -797,9 +856,12 @@ export async function revokeUserPasskey(
       // ignore
     }
   }
+  const registered = hostRemaining.length > 0;
+  markDevicePasskeyForHost(registered);
   writePasskeyStatusCache({
     backend: false,
-    registered: hostRemaining.length > 0,
+    registered,
+    deviceHasPasskey: registered,
     passwordHidden:
       adminRemaining.length > 0 &&
       (() => {
@@ -836,6 +898,7 @@ export async function setPasskeyPasswordVisibility(
     writePasskeyStatusCache({
       backend: true,
       registered: true,
+      deviceHasPasskey: hasDevicePasskeyForHost(),
       passwordHidden: nextHidden,
       count: cached?.count || 1,
     });
@@ -851,10 +914,13 @@ export async function setPasskeyPasswordVisibility(
   } catch {
     // ignore storage failure
   }
+  const registered = localKeys.length > 0;
+  markDevicePasskeyForHost(registered);
   writePasskeyStatusCache({
     backend: false,
-    registered: localKeys.length > 0,
-    passwordHidden: localKeys.length > 0 && hidden,
+    registered,
+    deviceHasPasskey: registered,
+    passwordHidden: registered && hidden,
     count: localKeys.length,
   });
   return hidden;
@@ -955,6 +1021,7 @@ export async function authenticateWithPasskey(): Promise<
         )
       );
     }
+    markDevicePasskeyForHost(true);
     return {mode: 'cloudflare'};
   }
 
@@ -1075,6 +1142,7 @@ export async function authenticateWithPasskey(): Promise<
       : k
   );
   saveLocalPasskeys(updatedAll);
+  markDevicePasskeyForHost(true);
 
   return {mode: 'local', email: matchedKey.email, role: resolvedRole};
 }

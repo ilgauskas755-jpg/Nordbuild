@@ -352,6 +352,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 {mode === 'login' && (() => {
                   const passwordLoginHidden = Boolean(
                     passkeyStatus?.registered &&
+                      passkeyStatus?.deviceHasPasskey &&
                       passkeyStatus?.passwordHidden &&
                       !forcePasswordForm
                   );
@@ -577,6 +578,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
                       {!passwordLoginHidden &&
                         passkeyStatus?.registered &&
+                        passkeyStatus?.deviceHasPasskey &&
                         passkeyStatus?.passwordHidden && (
                           <button
                             type="button"
@@ -590,11 +592,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                           </button>
                         )}
 
-                      {passkeyStatus && !passkeyStatus.registered && (
-                        <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
-                          Face ID / Passkey raktas šioje svetainėje dar nesukurtas. Prisijungę jį galėsite sukurti savo kabinete.
-                        </p>
-                      )}
+                      {passkeyStatus &&
+                        (!passkeyStatus.registered ||
+                          !passkeyStatus.deviceHasPasskey) && (
+                          <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
+                            {!passkeyStatus.registered
+                              ? 'Face ID / Passkey raktas šioje svetainėje dar nesukurtas. Prisijungę jį galėsite sukurti savo kabinete.'
+                              : 'Šiame įrenginyje Face ID / Passkey raktas dar nesukurtas — prisijunkite el. paštu ir slaptažodžiu arba naudokite sinchronizuotą raktą.'}
+                          </p>
+                        )}
 
                     </div>
                   </div>
