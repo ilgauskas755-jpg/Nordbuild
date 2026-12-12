@@ -136,6 +136,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         await onCloudflareAuthenticated();
         return;
       }
+      const host = window.location.hostname;
+      const isPreviewHost =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.endsWith('.run.app');
+      if (!isPreviewHost) {
+        setErrorMsg(
+          'Nepavyko prisijungti prie duomenų bazės serverio. Patikrinkite Cloudflare Pages _worker.js ir D1 duomenų bazės (DB) nustatymus.'
+        );
+        return;
+      }
       // Standalone / preview mode without Cloudflare Auth Worker
       onLocalLogin(cleanEmail, resolveLocalRole(cleanEmail));
     } catch (err) {
@@ -535,6 +546,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             if (result.mode === 'cloudflare') {
                               await onCloudflareAuthenticated();
                             } else {
+                              const host = window.location.hostname;
+                              const isPreviewHost =
+                                host === 'localhost' ||
+                                host === '127.0.0.1' ||
+                                host.endsWith('.run.app');
+                              if (!isPreviewHost) {
+                                setErrorMsg(
+                                  'Nepavyko prisijungti prie duomenų bazės serverio. Patikrinkite Cloudflare Pages _worker.js ir D1 duomenų bazės (DB) nustatymus.'
+                                );
+                                return;
+                              }
                               onLocalLogin(result.email, result.role);
                             }
                           } catch (err) {

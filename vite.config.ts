@@ -263,7 +263,13 @@ export default defineConfig(() => {
             if (!fs.existsSync(distDir)) return;
 
             const allRelFiles = walkDir(distDir).filter((rel) => {
-              if (rel.startsWith('downloads/')) return false;
+              if (
+                rel.startsWith('downloads/') ||
+                rel === '_worker.js' ||
+                rel === '_routes.json'
+              ) {
+                return false;
+              }
               return true;
             });
 
@@ -278,16 +284,20 @@ export default defineConfig(() => {
             const routesPath = path.resolve(__dirname, 'cloudflare/_routes.json');
 
             if (fs.existsSync(workerPath)) {
+              const workerData = fs.readFileSync(workerPath);
               entries.push({
                 name: '_worker.js',
-                data: fs.readFileSync(workerPath),
+                data: workerData,
               });
+              fs.writeFileSync(path.join(distDir, '_worker.js'), workerData);
             }
             if (fs.existsSync(routesPath)) {
+              const routesData = fs.readFileSync(routesPath);
               entries.push({
                 name: '_routes.json',
-                data: fs.readFileSync(routesPath),
+                data: routesData,
               });
+              fs.writeFileSync(path.join(distDir, '_routes.json'), routesData);
             }
 
             const outDir = path.join(distDir, 'downloads');

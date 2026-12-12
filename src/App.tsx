@@ -436,11 +436,16 @@ export default function App() {
     };
   }, [cloudflareMode]);
 
-  const refreshCloudflare = useCallback(async () => {
+  const refreshCloudflare = useCallback(async (throwOnFailure = false): Promise<void> => {
     setIsRefreshing(true);
     try {
       const payload = await fetchBootstrap();
-      if (!payload) return;
+      if (!payload) {
+        if (throwOnFailure) {
+          throw new Error('Nepavyko užkrauti duomenų iš serverio duomenų bazės.');
+        }
+        return;
+      }
       setHasCloudflareAuth(true);
       setCloudflareMode(true);
       try {
@@ -536,6 +541,13 @@ export default function App() {
         setCurrentPermission(null);
         setIsAuthenticated(false);
         setShowIntroOnAuth(false);
+        if (throwOnFailure) {
+          throw err;
+        }
+        return;
+      }
+      if (throwOnFailure) {
+        throw err;
       }
     } finally {
       setIsRefreshing(false);
@@ -1063,7 +1075,9 @@ export default function App() {
         darkMode={darkMode}
         hasCloudflareAuth={hasCloudflareAuth}
         onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
-        onCloudflareAuthenticated={refreshCloudflare}
+        onCloudflareAuthenticated={async () => {
+          await refreshCloudflare(true);
+        }}
         onLocalLogin={handleLocalLogin}
       />
     );
@@ -1813,7 +1827,9 @@ export default function App() {
             initialKind={issueModal.kind}
             onClose={() => setIssueModal({open: false, kind: 'invoice'})}
             onIssueRecord={(rec) => setRecords((prev) => [rec, ...prev])}
-            onCloudflareIssued={refreshCloudflare}
+            onCloudflareIssued={async () => {
+              await refreshCloudflare(false);
+            }}
           />
         )}
 
