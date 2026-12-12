@@ -275,10 +275,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="button"
                 onClick={() => setShowLoginHelp(true)}
                 aria-label="Informacija kaip prisijungti"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white/90 px-3 text-xs font-medium text-slate-700 backdrop-blur-xs transition-colors hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200 dark:hover:text-white"
+                title="Kaip prisijungti"
+                className="inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white/90 text-xs font-medium text-slate-700 backdrop-blur-xs transition-colors hover:bg-white hover:text-slate-900 sm:w-auto sm:px-3 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200 dark:hover:text-white"
               >
-                <HelpCircle className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-                <span>Kaip prisijungti</span>
+                <HelpCircle className="h-4 w-4 text-teal-700 sm:h-3.5 sm:w-3.5 dark:text-teal-400" aria-hidden="true" />
+                <span className="hidden sm:inline">Kaip prisijungti</span>
               </button>
               <button
                 type="button"
