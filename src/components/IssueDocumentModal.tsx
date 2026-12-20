@@ -141,8 +141,8 @@ export const IssueDocumentModal: React.FC<IssueDocumentModalProps> = ({
     const img = new Image();
     img.src =
       kind === 'invoice'
-        ? '/assets/aistudio/preview-invoice_092be9e9_092be9e9.jpg'
-        : '/assets/aistudio/preview-act_6f2f9d6d_6f2f9d6d.jpg';
+        ? '/assets/aistudio/preview-invoice.webp'
+        : '/assets/aistudio/preview-act.webp';
 
     img.onload = () => {
       if (aborted || !canvasRef.current) return;

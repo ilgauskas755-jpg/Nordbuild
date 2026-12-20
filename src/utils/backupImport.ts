@@ -539,8 +539,8 @@ async function renderFallbackDocumentPng(
   if (typeof document === 'undefined') return null;
   const src =
     kind === 'act'
-      ? '/assets/aistudio/preview-act_6f2f9d6d_6f2f9d6d.jpg'
-      : '/assets/aistudio/preview-invoice_092be9e9_092be9e9.jpg';
+      ? '/assets/aistudio/preview-act.webp'
+      : '/assets/aistudio/preview-invoice.webp';
 
   const img = await new Promise<HTMLImageElement | null>((resolve) => {
     const el = new Image();

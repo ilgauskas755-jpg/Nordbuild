@@ -4,12 +4,48 @@ import type {
   TaxForecast,
   TaxProfile,
 } from '../types/accounting';
+import {
+  getPsdStartMonthForYear,
+  getTaxYearConfig,
+} from './taxConfig';
 
-export function calculateForecast2026(
+function computeProgressive(
+  amount: number,
+  brackets: Array<{upTo: number | null; rate: number}>,
+  scale = 1
+): number {
+  let prev = 0;
+  let tax = 0;
+  for (const bracket of brackets) {
+    const cap = bracket.upTo === null ? Infinity : bracket.upTo * scale;
+    if (amount <= prev) break;
+    const slice = Math.min(amount, cap) - prev;
+    if (slice > 0) tax += slice * bracket.rate;
+    prev = cap;
+  }
+  return tax;
+}
+
+function taxAmountCents(value: string | undefined | null): number | null {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return null;
+  }
+  const text = String(value).replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const amount = Math.round(Number(text) * 100);
+  return Number.isSafeInteger(amount) && amount <= 100000000000 ? amount : null;
+}
+
+export function calculateForecastForYear(
   records: AccountingRecord[],
-  year: string
+  year: string,
+  profile?: Partial<TaxProfile>
 ): TaxForecast {
-  if (year !== '2026' && year !== 'all') {
+  const effectiveYearStr = year === 'all' ? (profile?.year || '2026') : year;
+  const effectiveYear = Number(effectiveYearStr);
+  const cfg = getTaxYearConfig(effectiveYear);
+
+  if (!Number.isFinite(effectiveYear) || effectiveYear < 2020) {
     return {
       year,
       total: null,
@@ -19,12 +55,12 @@ export function calculateForecast2026(
       dividendBase: 0,
       prospectiveDividendGpm: 0,
       psd: 0,
-      psdMonths: 4,
-      psdMonthly: 8048,
+      psdMonths: 0,
+      psdMonthly: cfg.psdMonthlyCents,
     };
   }
 
-  const scoped = records.filter((r) => r.date.startsWith('2026'));
+  const scoped = records.filter((r) => r.date.startsWith(String(effectiveYear)));
   const sumType = (type: AccountingRecord['type'], onlyPaid = false) =>
     scoped
       .filter((r) => r.type === type && (!onlyPaid || r.paid))
@@ -39,14 +75,26 @@ export function calculateForecast2026(
     sumType('bank_in') -
     sumType('bank_out');
   const dividendBase = Math.max(0, balance);
-  const managerGpm = Math.round(managerPaid * 0.15);
-  const prospectiveDividendGpm = Math.round(dividendBase * 0.15);
-  const psdMonthly = 8048;
-  const psdMonths = 4;
-  const psd = psdMonths * psdMonthly;
+  const managerGpm = Math.round(managerPaid * cfg.managerFlatPreviewRate);
+  const prospectiveDividendGpm = Math.round(dividendBase * cfg.dividendGpmRate);
+
+  const customMonthly =
+    effectiveYear === 2026
+      ? cfg.psdMonthlyCents
+      : (taxAmountCents(profile?.psdMonthly) ?? cfg.psdMonthlyCents);
+  const startMonth =
+    profile?.psdObligation === 'no'
+      ? 13
+      : getPsdStartMonthForYear(
+          effectiveYear,
+          profile?.registrationDate,
+          profile?.psdStart
+        );
+  const psdMonths = Math.max(0, Math.min(12, 13 - startMonth));
+  const psd = psdMonths * customMonthly;
 
   return {
-    year: '2026',
+    year: String(effectiveYear),
     total: managerGpm + prospectiveDividendGpm + psd,
     managerPaid,
     managerGpm,
@@ -55,17 +103,24 @@ export function calculateForecast2026(
     prospectiveDividendGpm,
     psd,
     psdMonths,
-    psdMonthly,
+    psdMonthly: customMonthly,
   };
 }
 
-export function calculateLtProgressiveGpm(annualEur: number): number {
-  return (
-    Math.min(annualEur, 27745.8) * 0.15 +
-    Math.max(0, Math.min(annualEur, 83237.4) - 27745.8) * 0.2 +
-    Math.max(0, Math.min(annualEur, 138729) - 83237.4) * 0.25 +
-    Math.max(0, annualEur - 138729) * 0.32
-  );
+export function calculateForecast2026(
+  records: AccountingRecord[],
+  year: string,
+  profile?: Partial<TaxProfile>
+): TaxForecast {
+  return calculateForecastForYear(records, year, profile);
+}
+
+export function calculateLtProgressiveGpm(
+  annualEur: number,
+  year: number | string = 2026
+): number {
+  const cfg = getTaxYearConfig(year);
+  return computeProgressive(Math.max(0, annualEur), cfg.gpmBracketsEur, 1);
 }
 
 export function calculateUkIncomeTax(annualGbp: number): number {
@@ -76,16 +131,6 @@ export function calculateUkIncomeTax(annualGbp: number): number {
     Math.max(0, Math.min(taxable, 125140) - 37700) * 0.4 +
     Math.max(0, taxable - 125140) * 0.45
   );
-}
-
-function taxAmountCents(value: string | undefined | null): number | null {
-  if (value === undefined || value === null || String(value).trim() === '') {
-    return null;
-  }
-  const text = String(value).replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
-  const amount = Math.round(Number(text) * 100);
-  return Number.isSafeInteger(amount) && amount <= 100000000000 ? amount : null;
 }
 
 export const DEFAULT_TAX_PROFILE: TaxProfile = {
@@ -125,12 +170,15 @@ export const DEFAULT_TAX_PROFILE: TaxProfile = {
 
 export function calculateTaxDraft(
   rows: AccountingRecord[],
-  p: TaxProfile
+  p: TaxProfile,
+  selectedYear?: string
 ): TaxDraftResult {
   const included = rows.filter((r) => r.type !== 'income' || r.paid);
-  const year = Number(p.year || 2026);
-  const standard =
-    year === 2026 && p.ownerResident === 'lt' && p.otherIncome === 'no';
+  const year = Number(
+    selectedYear && selectedYear !== 'all' ? selectedYear : p.year || 2026
+  );
+  const cfg = getTaxYearConfig(year);
+  const standard = p.ownerResident === 'lt' && p.otherIncome === 'no';
 
   const total = (type: AccountingRecord['type']) =>
     included
@@ -164,8 +212,11 @@ export function calculateTaxDraft(
         .reduce((n, r) => n + (Number(r.amount) || 0), 0)
     : taxAmountCents(p.psdPaid);
 
-  const start = Number(p.psdStart);
-  const monthly = year === 2026 ? 8048 : taxAmountCents(p.psdMonthly);
+  const start = getPsdStartMonthForYear(year, p.registrationDate, p.psdStart);
+  const monthly =
+    year === 2026
+      ? cfg.psdMonthlyCents
+      : (taxAmountCents(p.psdMonthly) ?? cfg.psdMonthlyCents);
   const psd =
     p.psdObligation === 'no'
       ? 0
@@ -179,10 +230,7 @@ export function calculateTaxDraft(
   let managerGpm: number | null = null;
   if (standard && managerPaid !== null) {
     managerGpm = Math.round(
-      Math.min(managerPaid, 2774580) * 0.15 +
-        Math.max(0, Math.min(managerPaid, 8323740) - 2774580) * 0.2 +
-        Math.max(0, Math.min(managerPaid, 13872900) - 8323740) * 0.25 +
-        Math.max(0, managerPaid - 13872900) * 0.32
+      computeProgressive(managerPaid, cfg.gpmBracketsEur, 100)
     );
   } else if (!standard) {
     managerGpm = taxAmountCents(p.managerGpmManual);
@@ -191,10 +239,15 @@ export function calculateTaxDraft(
   const dividendGpm = standard
     ? dividendsPaid === null
       ? null
-      : Math.round(dividendsPaid * 0.15)
+      : Math.round(dividendsPaid * cfg.dividendGpmRate)
     : taxAmountCents(p.dividendGpmManual);
 
   const gaps: string[] = [];
+  if (!cfg.isOfficial) {
+    gaps.push(
+      `${year} m. MMA, PSD ir GPM tarifai yra preliminarūs — prieš deklaravimą patikslinkite pagal VMI.`
+    );
+  }
   const profileChecks: Array<[keyof TaxProfile, string]> = [
     ['ownerResident', 'šefo rezidavimas'],
     ['otherInsurance', 'draustumas kitur'],
@@ -225,13 +278,13 @@ export function calculateTaxDraft(
   if (rate === null || !p.rateConfirmed) {
     gaps.push('Patikrinti ir pasirinkti pelno mokesčio tarifą.');
   }
-  if (rate === 0 && total('income') > 30000000) {
+  if (rate === 0 && total('income') > cfg.smallCompanyRevenueLimitCents) {
     gaps.push('Pajamos viršija 300 000 €: 0 % tarifas pagal šį profilį netinka.');
   }
-  if (rate === 7 && total('income') > 30000000) {
+  if (rate === 7 && total('income') > cfg.smallCompanyRevenueLimitCents) {
     gaps.push('Pajamos viršija 300 000 €: patikrinkite 7 % tarifo taikymą.');
   }
-  if (managerPaid !== null && managerPaid > 10000000) {
+  if (managerPaid !== null && managerPaid > cfg.managerAnalysisLimitCents) {
     gaps.push(
       'Vadovo civilinių paslaugų pajamos viršija 100 000 €: reikalinga išplėstinė analizė.'
     );
@@ -239,7 +292,10 @@ export function calculateTaxDraft(
   if (psd === null) {
     gaps.push('Patvirtinti PSD prievolės pradžios mėnesį.');
   }
-  if (p.serviceCountry === 'ee' && (!p.customerVAT || !/^EE\d{9}$/.test(p.customerVAT))) {
+  if (
+    p.serviceCountry === 'ee' &&
+    (!p.customerVAT || !/^EE\d{9}$/.test(p.customerVAT))
+  ) {
     gaps.push(
       'Patikrinti paslaugų gavėjo Estijos PVM kodą ir registracijos galiojimą.'
     );

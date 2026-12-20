@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpDown,
+  CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
@@ -15,6 +16,7 @@ import {
   Lock,
   PenLine,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Trash2,
@@ -56,6 +58,7 @@ interface JournalSectionProps {
   onSearchChange: (q: string) => void;
   onResetFilters: () => void;
   onAddRecord: () => void;
+  onCreateRecurring?: () => void;
   onEditRecord: (record: AccountingRecord) => void;
   onDeleteRecord: (id: string) => void;
   onTogglePaid: (id: string) => void;
@@ -138,6 +141,7 @@ export const JournalSection: React.FC<JournalSectionProps> = ({
   onSearchChange,
   onResetFilters,
   onAddRecord,
+  onCreateRecurring,
   onEditRecord,
   onDeleteRecord,
   onTogglePaid,
@@ -306,7 +310,30 @@ export const JournalSection: React.FC<JournalSectionProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {role === 'admin' && onCreateRecurring && (
+            <button
+              type="button"
+              onClick={onCreateRecurring}
+              title="Sukurti šio mėnesio vadovo atlygį ir Sodra PSD įmoką"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <CalendarPlus className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+              <span className="hidden sm:inline">Mėnesio PSD ir atlygis</span>
+              <span className="sm:hidden">Mėn. įrašai</span>
+            </button>
+          )}
+          {filtered.length > 0 && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              aria-label="Spausdinti žurnalą"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">PDF</span>
+            </button>
+          )}
           {role === 'admin' && filtered.length > 0 && (
             <button
               type="button"

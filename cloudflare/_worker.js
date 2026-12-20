@@ -21,7 +21,8 @@
 })();
 
 const C=globalThis.NBVaultCrypto;
-const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const NB_HSTS='max-age=31536000; includeSubDomains';
+const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':NB_HSTS}});
 async function config(env){if(!env?.DB)return null;await env.DB.prepare('CREATE TABLE IF NOT EXISTS document_vault (id INTEGER PRIMARY KEY CHECK(id=1), config TEXT NOT NULL)').run();const row=await env.DB.prepare('SELECT config FROM document_vault WHERE id=1').first();if(!row?.config)return null;try{return JSON.parse(row.config)}catch{return null}}
 async function bytesOf(value){if(typeof value==='string')return C.enc.encode(value);return new Uint8Array(await new Response(value).arrayBuffer())}
 function cloneEnv(env,extra={}){const copy=Object.assign({},env,extra);if(!copy.DB&&env?.DB)copy.DB=env.DB;if(!copy.FILES&&env?.FILES)copy.FILES=env.FILES;if(!copy.ASSETS&&env?.ASSETS)copy.ASSETS=env.ASSETS;return copy}
@@ -168,7 +169,7 @@ async function ensureEmployeeDrafts(env){
  env.DB.prepare('INSERT OR IGNORE INTO employee_document_preparations SELECT token,id,kind,seq,date,amount,issued_by,sent_at FROM employee_document_drafts')
  ]);
 }
-const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':NB_HSTS}});
 async function identity(request,env){return currentUser(request,env);}
 function validDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v}
 function clean(d){const type=String(d.type||''),date=String(d.date||''),title=String(d.title||'').trim(),number=String(d.number||'').trim(),due_date=String(d.due_date||'');const amount=Number(d.amount),vat=Number(d.vat||0);if(!['income','expense','manager','psd','withdrawal','act','bank_in','bank_out'].includes(type)||!validDate(date)||(due_date&&!validDate(due_date))||!title||title.length>200||number.length>100||!Number.isSafeInteger(amount)||amount<0||amount>100000000000||!Number.isSafeInteger(vat)||vat<0||vat>amount)throw Error('Patikrinkite laukus ir sumas.');return {type,date,title,number,amount,vat:type==='psd'?0:vat,paid:d.paid?1:0,due_date:['income','expense','manager','psd','withdrawal'].includes(type)?due_date:''}}
@@ -241,12 +242,12 @@ async function serveAsset(request,env,path,publicPwa=false){
    await res.body?.cancel?.().catch(()=>{});
    return new Response('Asset unavailable',{status:502,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
   }
-  const extType=(mapped.endsWith('.js')||mapped.endsWith('.mjs'))?'application/javascript; charset=utf-8':mapped.endsWith('.css')?'text/css; charset=utf-8':mapped.endsWith('.webmanifest')?'application/manifest+json; charset=utf-8':mapped.endsWith('.png')?'image/png':mapped.endsWith('.jpg')||mapped.endsWith('.jpeg')?'image/jpeg':mapped.endsWith('.svg')?'image/svg+xml':(isViteSpa||mapped.endsWith('.html'))?'text/html; charset=utf-8':'';
+  const extType=(mapped.endsWith('.js')||mapped.endsWith('.mjs'))?'application/javascript; charset=utf-8':mapped.endsWith('.css')?'text/css; charset=utf-8':mapped.endsWith('.webmanifest')?'application/manifest+json; charset=utf-8':mapped.endsWith('.png')?'image/png':mapped.endsWith('.webp')?'image/webp':mapped.endsWith('.jpg')||mapped.endsWith('.jpeg')?'image/jpeg':mapped.endsWith('.svg')?'image/svg+xml':(isViteSpa||mapped.endsWith('.html'))?'text/html; charset=utf-8':'';
   const contentType=assetTypes[path]||extType||res.headers.get('Content-Type')||'application/octet-stream';
   const isHashedVite=/^\/assets\/.*-[A-Za-z0-9_-]{6,}\.(js|mjs|css)$/.test(mapped)||isWorkbox;
   const mustRevalidate=isViteSpa||['/sw.js','/registerSW.js','/manifest.webmanifest'].includes(mapped);
   const cacheControl=mustRevalidate?'no-store, no-cache, must-revalidate':isHashedVite?'public, max-age=31536000, immutable':publicPwa?(path.startsWith('/pwa/')&&/-v[0-9]+\.(?:png|ico)$/.test(path)?'public, max-age=2592000, immutable':'public, max-age=86400'):'no-store';
-  const headers=new Headers({'Content-Type':contentType,'Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff'});
+  const headers=new Headers({'Content-Type':contentType,'Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff','Strict-Transport-Security':NB_HSTS});
   if(!publicPwa||isViteSpa){headers.set('Referrer-Policy','no-referrer');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');headers.set('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");}
   if(request.method==='HEAD'){await res.body?.cancel?.().catch(()=>{});return new Response(null,{headers});}
   return new Response(res.body,{headers});
@@ -549,12 +550,18 @@ async function featureRoute(request,env,user,path,url){
   if(user.role!=='admin')return json({error:'Tik administratoriui.'},403);
   await ensureEmployeeDrafts(env);const tables=['document_attachment_details','document_states','monthly_document_issues','document_issues','act_document_details','document_day_amounts','document_invoice_amounts','nb_attachment_keys','nb_bank_imports','nb_act_sources'];const out={};for(const table of tables)out[table]=(await env.DB.prepare('SELECT * FROM '+table).all()).results;return json(out);
  }
+ if(path==='/api/audit-log'&&request.method==='GET'){
+  if(user.role!=='admin')return json({error:'Tik administratoriui.'},403);
+  await nbAuditSchema(env);
+  const rows=(await env.DB.prepare('SELECT id,actor,action,target,detail,created_at FROM nb_audit_log ORDER BY created_at DESC LIMIT 100').all()).results;
+  return json({entries:rows||[]});
+ }
  const stateMatch=path.match(/^\/api\/state\/([0-9a-f-]{36})$/);
  if(stateMatch&&request.method==='POST'){
   const {state}=await request.json();if(state!==null&&!['prepared','sent','signed'].includes(state))return json({error:'Netinkama būsena.'},400);
-  const rec=await env.DB.prepare('SELECT id FROM records WHERE id=?').bind(stateMatch[1]).first();if(!rec)return json({error:'Įrašas nerastas.'},404);
-  if(state===null){await env.DB.prepare('DELETE FROM document_states WHERE record_id=?').bind(rec.id).run();return json({ok:true})}
-  await env.DB.batch([env.DB.prepare('INSERT INTO document_states(record_id,state) VALUES (?,?) ON CONFLICT(record_id) DO UPDATE SET state=excluded.state').bind(rec.id,state),env.DB.prepare('UPDATE records SET updated_at=? WHERE id=?').bind(new Date().toISOString(),rec.id)]);return json({ok:true});
+  const rec=await env.DB.prepare('SELECT id,number,title FROM records WHERE id=?').bind(stateMatch[1]).first();if(!rec)return json({error:'Įrašas nerastas.'},404);
+  if(state===null){await env.DB.prepare('DELETE FROM document_states WHERE record_id=?').bind(rec.id).run();await nbWriteAudit(env,user.email,'state_cleared',rec.number||rec.title,rec.id);return json({ok:true})}
+  await env.DB.batch([env.DB.prepare('INSERT INTO document_states(record_id,state) VALUES (?,?) ON CONFLICT(record_id) DO UPDATE SET state=excluded.state').bind(rec.id,state),env.DB.prepare('UPDATE records SET updated_at=? WHERE id=?').bind(new Date().toISOString(),rec.id)]);await nbWriteAudit(env,user.email,'state_changed',rec.number||rec.title,state);return json({ok:true});
  }
  return null;
 }
@@ -617,7 +624,9 @@ export default {async fetch(request,env){
 }};
 
 // Standalone Workers authentication. All privileged requests are checked server-side.
-const authJson=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const authJson=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':NB_HSTS}});
+async function nbAuditSchema(env){if(!env?.DB)return;await env.DB.prepare('CREATE TABLE IF NOT EXISTS nb_audit_log (id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL)').run()}
+async function nbWriteAudit(env,actor,action,target,detail=''){try{if(!env?.DB)return;await nbAuditSchema(env);await env.DB.prepare('INSERT INTO nb_audit_log(id,actor,action,target,detail,created_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),String(actor||'system').slice(0,200),String(action||'event').slice(0,60),String(target||'').slice(0,200),String(detail||'').slice(0,300),new Date().toISOString()).run()}catch{}}
 const enc=new TextEncoder();
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const sha=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
@@ -673,7 +682,9 @@ async function authRoute(req,env,path){if(!path.startsWith('/auth/'))return null
   const loginKey='login:'+ip+':'+email,loginAcctKey='login-acct:'+email;
   if(await loginBlocked(env,loginKey)||await loginBlocked(env,loginAcctKey,24))return authJson({error:'Per daug neteisingų bandymų. Bandykite po 15 minučių.'},429);
   const u=await env.DB.prepare('SELECT * FROM auth_users WHERE email=? AND enabled=1').bind(email).first();const salt=u?.salt||'invalid-salt';const h=await passwordHash(data.password.slice(0,128),salt);const oldHash=u&&h!==u.password_hash?await passwordHash(data.password.slice(0,128),salt,310000).catch(()=>null):null;if(!u||(h!==u.password_hash&&oldHash!==u.password_hash)){await Promise.all([loginFailure(env,loginKey),loginFailure(env,loginAcctKey)]);return authJson({error:'Neteisingas el. paštas arba slaptažodis'},401)}
+  if(oldHash&&oldHash===u.password_hash){await env.DB.prepare('UPDATE auth_users SET password_hash=? WHERE email=?').bind(h,email).run().catch(()=>{});await nbWriteAudit(env,email,'password_hash_upgraded',email,'PBKDF2 310k->100k')}
   await Promise.all([loginClear(env,loginKey),loginClear(env,loginAcctKey)]);
+  await nbWriteAudit(env,email,'login',email,'password');
   if(u.role==='admin'&&email===normalizedEmail(env.ADMIN_EMAIL)){
    const factor=await env.DB.prepare('SELECT secret FROM auth_totp WHERE email=? AND enabled=1').bind(email).first();
    if(factor){
@@ -1099,7 +1110,7 @@ async function nbIntegrityRoute(request,env,user,path,url){
  if(kind&&request.method==='POST'&&kind!=='bank')return nbUploadAttachment(request,env,rec,kind);
  if(kind&&request.method==='DELETE')return nbRemoveAttachment(env,rec,kind);
  if(!kind&&request.method==='PUT')return nbUpdateRecord(request,env,rec,user);
- if(!kind&&request.method==='DELETE')return nbDeleteRecord(env,rec);
+ if(!kind&&request.method==='DELETE')return nbDeleteRecord(env,rec,user);
  return json({error:'Neleistinas veiksmas.'},405);
 }
 async function nbCreateRecord(request,env,user){
@@ -1114,7 +1125,7 @@ async function nbCreateRecord(request,env,user){
   env.DB.prepare('INSERT INTO records(id,type,date,title,number,amount,vat,paid,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,d.type,d.date,d.title,d.number,d.amount,d.vat,d.paid,stamp,stamp),
   env.DB.prepare('INSERT INTO record_terms(record_id,due_date) VALUES(?,?)').bind(id,d.due_date),nbStateWrite(env,id,state)
  ])}catch(e){const saved=await env.DB.prepare('SELECT * FROM nb_record_requests WHERE email=? AND request_id=?').bind(user.email,requestId).first();if(saved?.payload===payload)return json({id:saved.record_id,repeated:true});throw e}
- return json({id,updated_at:stamp},201);
+ await nbWriteAudit(env,user.email,'record_created',d.number||d.title,`${d.type} ${(d.amount/100).toFixed(2)} EUR`);return json({id,updated_at:stamp},201);
 }
 function nbRequestedState(raw){const state=raw.document_state||null;if(state!==null&&!['prepared','sent','signed'].includes(state))throw Error('Netinkama dokumento būsena.');return state}
 async function nbUpdateRecord(request,env,rec,user){
@@ -1129,15 +1140,15 @@ async function nbUpdateRecord(request,env,rec,user){
  if(monthly)writes.push(env.DB.prepare("UPDATE monthly_document_issues SET date=?,amount=CASE WHEN kind='invoice' THEN ? ELSE amount END WHERE record_id=?").bind(d.date,d.amount,rec.id));
  if(changed)writes.push(...nbRelatedInvalidations(env,rec.id));
  if(changed&&rec.type==='income')writes.push(env.DB.prepare('DELETE FROM document_invoice_amounts WHERE date IN (?,?)').bind(rec.date,d.date),env.DB.prepare('DELETE FROM document_amount_defaults WHERE period IN (?,?)').bind(rec.date,d.date));
- await env.DB.batch(writes);return json({ok:true,updated_at:stamp,document_state:state,reviewRequired:changed&&state==='prepared'});
+  await env.DB.batch(writes);await nbWriteAudit(env,user.email,'record_updated',d.number||d.title,`${d.type} ${(d.amount/100).toFixed(2)} EUR`);return json({ok:true,updated_at:stamp,document_state:state,reviewRequired:changed&&state==='prepared'});
 }
-async function nbDeleteRecord(env,rec){
+async function nbDeleteRecord(env,rec,user){
  const keys=[rec.file_key,...await Promise.all(['act','other','bank'].map(k=>nbAttachmentKey(env,rec.id,k)))];
  const monthly=await env.DB.prepare('SELECT token,kind FROM monthly_document_issues WHERE record_id=?').bind(rec.id).first();
  const writes=[nbGuard(env,'EXISTS(SELECT 1 FROM records WHERE id=? AND updated_at=?)',rec.id,rec.updated_at),...nbRelatedInvalidations(env,rec.id),env.DB.prepare('DELETE FROM document_attachment_details WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM document_states WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM record_terms WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM attachment_metadata WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM nb_attachment_keys WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM nb_bank_imports WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM monthly_document_issues WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM document_issues WHERE record_id=?').bind(rec.id),env.DB.prepare('DELETE FROM records WHERE id=?').bind(rec.id)];
  if(rec.type==='income')writes.push(env.DB.prepare('DELETE FROM document_invoice_amounts WHERE date=?').bind(rec.date),env.DB.prepare('DELETE FROM document_amount_defaults WHERE period=?').bind(rec.date));
  if(monthly?.kind==='act')writes.push(env.DB.prepare('DELETE FROM act_document_details WHERE token=?').bind(monthly.token),env.DB.prepare('DELETE FROM nb_act_sources WHERE token=?').bind(monthly.token));
- await env.DB.batch(writes);await nbDeleteFiles(env,keys);return json({ok:true});
+ await env.DB.batch(writes);await nbDeleteFiles(env,keys);await nbWriteAudit(env,user?.email||'admin','record_deleted',rec.number||rec.title,`${rec.type} ${(rec.amount/100).toFixed(2)} EUR`);return json({ok:true});
 }
 function nbAttachmentIdentity(form,kind){const date=String(form.get('document_date')||''),number=String(form.get('document_number')||'').trim();if(date&&!validDate(date)||number.length>100||kind==='act'&&/^NBP[-_]/i.test(number))throw Error('Patikrinkite priedo datą ir numerį.');return {date,number}}
 async function nbUploadAttachment(request,env,rec,kind){

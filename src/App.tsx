@@ -63,8 +63,12 @@ import {
   getRecordSummary,
   todayVilnius,
 } from './utils/formatters';
+import {SyncStatusBadge} from './components/SyncStatusBadge';
+import {appendLocalAuditLog} from './utils/auditLog';
 import {resetMobileViewportZoom} from './utils/mobileViewport';
-import {calculateForecast2026, DEFAULT_TAX_PROFILE} from './utils/taxEngine';
+import {buildMonthlyRecurringEntries} from './utils/recurringEntries';
+import {getSupportedTaxYears} from './utils/taxConfig';
+import {calculateForecastForYear, DEFAULT_TAX_PROFILE} from './utils/taxEngine';
 
 const AuthScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({default: m.AuthScreen}))
@@ -635,7 +639,7 @@ export default function App() {
   }, [refreshCloudflare]);
 
   const availableYears = useMemo(() => {
-    const set = new Set<string>(['2026']);
+    const set = new Set<string>(getSupportedTaxYears());
     for (const r of records) {
       if (/^\d{4}/.test(r.date)) set.add(r.date.slice(0, 4));
     }
@@ -668,8 +672,8 @@ export default function App() {
     [periodRecords]
   );
   const forecast = useMemo(
-    () => calculateForecast2026(records, year),
-    [records, year]
+    () => calculateForecastForYear(records, year, taxProfile),
+    [records, year, taxProfile]
   );
 
   const currentEmployee = useMemo<EmployeeProfile | undefined>(() => {
@@ -761,17 +765,64 @@ export default function App() {
           ? prev.map((r) => (r.id === next.id ? next : r))
           : [next, ...prev]
       );
+      appendLocalAuditLog({
+        actor: userEmail,
+        action: isUpdate ? 'record_updated' : 'record_created',
+        target: next.number || next.title,
+        detail: `${next.type} ${(next.amount / 100).toFixed(2)} EUR`,
+      });
     }
     setRecordModalTarget({open: false, record: null});
   };
 
+  const handleCreateRecurring = async () => {
+    const today = todayVilnius();
+    const ym =
+      year !== 'all' && /^\d{4}$/.test(year) && !today.startsWith(year)
+        ? `${year}-01`
+        : today.slice(0, 7);
+    const {created, skipped} = buildMonthlyRecurringEntries(records, ym);
+    if (created.length === 0) {
+      appendLocalAuditLog({
+        actor: userEmail,
+        action: 'recurring_created',
+        target: ym,
+        detail: `Praleista (jau yra): ${skipped.join(', ')}`,
+      });
+      return;
+    }
+    if (cloudflareMode) {
+      for (const entry of created) {
+        await saveCloudflareRecord(entry, false);
+      }
+      await refreshCloudflare();
+    } else {
+      setRecords((prev) => [...created, ...prev]);
+      appendLocalAuditLog({
+        actor: userEmail,
+        action: 'recurring_created',
+        target: ym,
+        detail: created.map((c) => c.number).join(', '),
+      });
+    }
+  };
+
   const handleDeleteRecord = async (id: string) => {
+    const target = records.find((r) => r.id === id);
     if (cloudflareMode) {
       await deleteCloudflareRecord(id);
       await refreshCloudflare();
       return;
     }
     setRecords((prev) => prev.filter((r) => r.id !== id));
+    if (target) {
+      appendLocalAuditLog({
+        actor: userEmail,
+        action: 'record_deleted',
+        target: target.number || target.title,
+        detail: `${target.type} ${(target.amount / 100).toFixed(2)} EUR`,
+      });
+    }
     await Promise.all([
       deleteRecordFile(id, 'file').catch(() => {}),
       deleteRecordFile(id, 'act').catch(() => {}),
@@ -1110,12 +1161,12 @@ export default function App() {
 
   return (
     <div className="min-h-dvh bg-[#F6F8FB] text-slate-900 transition-colors duration-200 dark:bg-[#070D17] dark:text-slate-100">
-      {/* Application Shell (Hidden when printing) */}
-      <div className="no-print flex min-h-dvh">
+      {/* Application Shell */}
+      <div className="flex min-h-dvh">
         {/* Desktop Collapsible Left Sidebar */}
         {!isVertical && (
           <aside
-            className={`sticky top-0 flex h-dvh shrink-0 flex-col justify-between border-r border-slate-800/80 bg-[#0A192B] text-slate-100 transition-all duration-200 ${
+            className={`no-print sticky top-0 flex h-dvh shrink-0 flex-col justify-between border-r border-slate-800/80 bg-[#0A192B] text-slate-100 transition-all duration-200 ${
               sidebarCollapsed ? 'w-[74px]' : 'w-[256px]'
             }`}
           >
@@ -1260,7 +1311,7 @@ export default function App() {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Desktop 3-Zone Top Bar */}
           {!isVertical ? (
-            <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-6 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95">
+            <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-6 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95">
               {/* Zone 1: Context Breadcrumb */}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -1271,6 +1322,7 @@ export default function App() {
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {tabMeta[activeTab].label}
                   </span>
+                  <SyncStatusBadge cloudflareMode={cloudflareMode} />
                 </div>
               </div>
 
@@ -1283,7 +1335,7 @@ export default function App() {
                     className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
                   >
                     <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Luminor CSV</span>
+                    <span>Banko išrašas</span>
                   </button>
                 )}
 
@@ -1346,7 +1398,7 @@ export default function App() {
           ) : (
             /* Mobile Compact Top Header (<= 10% viewport height) */
             <header
-              className={`sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95 ${
+              className={`no-print sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95 ${
                 isStandalone ? 'pt-[env(safe-area-inset-top)] pb-1.5' : ''
               }`}
             >
@@ -1487,6 +1539,7 @@ export default function App() {
                   onAddRecord={() =>
                     setRecordModalTarget({open: true, record: null})
                   }
+                  onCreateRecurring={handleCreateRecurring}
                   onEditRecord={(rec) =>
                     setRecordModalTarget({open: true, record: rec})
                   }
@@ -1561,7 +1614,7 @@ export default function App() {
                       </div>
                       <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                         <img
-                          src="/assets/aistudio/preview-invoice_092be9e9_092be9e9.jpg"
+                          src="/assets/aistudio/preview-invoice.webp"
                           alt="NORDBUILD sąskaitos faktūros šablonas"
                           loading="lazy"
                           decoding="async"
@@ -1598,7 +1651,7 @@ export default function App() {
                       </div>
                       <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                         <img
-                          src="/assets/aistudio/preview-act_6f2f9d6d_6f2f9d6d.jpg"
+                          src="/assets/aistudio/preview-act.webp"
                           alt="NORDBUILD atliktų darbų akto šablonas"
                           loading="lazy"
                           decoding="async"
@@ -1757,6 +1810,9 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      {/* Mobile Offline Indicator */}
+      {isVertical && <SyncStatusBadge cloudflareMode={cloudflareMode} />}
 
       {/* Mobile Bottom Navigation Bar */}
       {isVertical && (

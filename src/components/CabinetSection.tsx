@@ -43,6 +43,7 @@ import {
   unlockVault,
   VaultLockedError,
 } from '../utils/vaultCrypto';
+import {AuditLogPanel} from './AuditLogPanel';
 import {resetMobileViewportZoom} from '../utils/mobileViewport';
 import {
   listUserPasskeys,
@@ -1193,6 +1194,7 @@ export const CabinetSection: React.FC<CabinetSectionProps> = ({
           </div>
         </div>
       )}
+      {role === 'admin' && <AuditLogPanel cloudflareMode={cloudflareMode} />}
     </div>
   );
 };

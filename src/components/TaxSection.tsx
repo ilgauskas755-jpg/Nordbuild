@@ -7,10 +7,11 @@ import {
   Copy,
   FileSpreadsheet,
   Info,
+  Printer,
   Scale,
 } from 'lucide-react';
 import React, {useMemo, useState} from 'react';
-import {COMPANY_INFO, VMI_DEADLINES} from '../data/seedData';
+import {COMPANY_INFO} from '../data/seedData';
 import type {
   AccountingRecord,
   TaxForecast,
@@ -18,6 +19,7 @@ import type {
   UserRole,
 } from '../types/accounting';
 import {formatEur, formatGbp, getRecordSummary} from '../utils/formatters';
+import {getTaxYearConfig} from '../utils/taxConfig';
 import {
   calculateLtProgressiveGpm,
   calculateTaxDraft,
@@ -47,19 +49,28 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
   const [ltAnnualInput, setLtAnnualInput] = useState('24000');
   const [ukAnnualInput, setUkAnnualInput] = useState('25000');
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+
+  const activeYearLabel = year === 'all' ? taxProfile.year || '2026' : year;
+  const activeYearNum = Number(activeYearLabel) || 2026;
+  const yearConfig = useMemo(
+    () => getTaxYearConfig(activeYearNum),
+    [activeYearNum]
+  );
 
   const summary = useMemo(() => getRecordSummary(yearRecords), [yearRecords]);
   const draft = useMemo(
-    () => calculateTaxDraft(yearRecords, taxProfile),
-    [yearRecords, taxProfile]
+    () => calculateTaxDraft(yearRecords, taxProfile, activeYearLabel),
+    [yearRecords, taxProfile, activeYearLabel]
   );
 
   const ltAnnual = Math.max(0, Number(ltAnnualInput) || 0);
   const ukAnnual = Math.max(0, Number(ukAnnualInput) || 0);
-  const ltGpm = useMemo(() => calculateLtProgressiveGpm(ltAnnual), [ltAnnual]);
+  const ltGpm = useMemo(
+    () => calculateLtProgressiveGpm(ltAnnual, activeYearNum),
+    [ltAnnual, activeYearNum]
+  );
   const ukTax = useMemo(() => calculateUkIncomeTax(ukAnnual), [ukAnnual]);
-
-  const activeYearLabel = year === 'all' ? '2026' : year;
 
   const accountantText = useMemo(() => {
     const lines = [
@@ -77,7 +88,7 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
       `Pelno mokesčio tarifas: ${draft.rate !== null ? `${draft.rate} %` : 'Nenurodytas'} (${formatEur(draft.profitTax)})`,
       `Vadovo GPM (preliminarus): ${formatEur(forecast.managerGpm)}`,
       `Dividendų GPM rezervas (15 %): ${formatEur(forecast.prospectiveDividendGpm)}`,
-      `2026 m. PSD prievolė (4 mėn. × 80,48 €): ${formatEur(forecast.psd)}`,
+      `${activeYearLabel} m. PSD prievolė (${forecast.psdMonths} mėn. × ${formatEur(forecast.psdMonthly)}): ${formatEur(forecast.psd)}`,
       `Visi preliminarūs mokesčiai: ${formatEur(forecast.total)}`,
       `Pastaba dėl PVM: VMI paaiškinimas GM-58728 (Estija, atvirkštinis PVM ${taxProfile.customerVAT || 'EE100547198'}).`,
     ];
@@ -85,12 +96,13 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
   }, [activeYearLabel, summary, draft, forecast, taxProfile.customerVAT]);
 
   const handleCopySummary = async () => {
+    setCopyError(false);
     try {
       await navigator.clipboard.writeText(accountantText);
       setCopiedSummary(true);
       setTimeout(() => setCopiedSummary(false), 2500);
     } catch {
-      // Clipboard blocked in some non-HTTPS iframes; silent fallback
+      setCopyError(true);
     }
   };
 
@@ -113,24 +125,59 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleCopySummary}
-          className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
-        >
-          {copiedSummary ? (
-            <>
-              <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Suvestinė nukopijuota</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              <span>Kopijuoti suvestinę buhalteriui</span>
-            </>
-          )}
-        </button>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            <span>Spausdinti / PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopySummary}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
+          >
+            {copiedSummary ? (
+              <>
+                <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Suvestinė nukopijuota</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                <span>Kopijuoti suvestinę buhalteriui</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      {copyError && (
+        <div
+          role="alert"
+          className="no-print rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div className="mb-2 flex items-center justify-between gap-2 font-semibold">
+            <span>Naršyklė neleido nukopijuoti automatiškai — pažymėkite ir nukopijuokite tekstą žemiau:</span>
+            <button
+              type="button"
+              onClick={() => setCopyError(false)}
+              className="underline"
+            >
+              Uždaryti
+            </button>
+          </div>
+          <textarea
+            readOnly
+            value={accountantText}
+            onFocus={(e) => e.currentTarget.select()}
+            rows={6}
+            className="w-full rounded-lg border border-amber-300 bg-white p-2 font-mono text-[11px] text-slate-900 dark:border-amber-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+      )}
 
       {/* Preliminary 2026 Tax Forecast Strip */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -260,9 +307,11 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
                 }
                 className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="0">0 % (pirmieji metai iki 300 000 €)</option>
-                <option value="7">7 % (lengvatinis tarifas 2026 m.)</option>
-                <option value="17">17 % (standartinis tarifas)</option>
+                {yearConfig.profitTaxRates.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -421,7 +470,8 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
                 Vadovo GPM skaičiuoklė: Lietuva vs Jungtinė Karalystė
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Palyginimas tik administratoriui pagal 2026 m. progresinius tarifus
+                Palyginimas tik administratoriui pagal {activeYearLabel} m. progresinius tarifus
+                {!yearConfig.isOfficial ? ' (preliminarūs)' : ''}
               </p>
             </div>
           </div>
@@ -491,12 +541,12 @@ export const TaxSection: React.FC<TaxSectionProps> = ({
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
           <Calendar className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            VMI ir Sodra deklaravimo kalendorius (2026–2027 m.)
+            VMI ir Sodra deklaravimo kalendorius ({activeYearLabel} m.)
           </h3>
         </div>
 
         <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-          {VMI_DEADLINES.map((item) => (
+          {yearConfig.deadlines.map((item) => (
             <div
               key={item.form}
               className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"

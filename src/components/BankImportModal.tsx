@@ -2,7 +2,11 @@ import {AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X} from 'lucide-reac
 import React, {useState} from 'react';
 import {SAMPLE_LUMINOR_CSV} from '../data/seedData';
 import type {AccountingRecord, BankCsvRow} from '../types/accounting';
-import {parseLuminorCsv} from '../utils/bankCsv';
+import {
+  BANK_FORMAT_LABELS,
+  type BankFormatId,
+  parseBankStatement,
+} from '../utils/bankCsv';
 import {formatEur} from '../utils/formatters';
 
 interface BankImportModalProps {
@@ -25,12 +29,14 @@ export const BankImportModal: React.FC<BankImportModalProps> = ({
   const [targets, setTargets] = useState<Record<number, string>>({});
   const [importing, setImporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [detectedFormat, setDetectedFormat] = useState<BankFormatId | null>(null);
   const [error, setError] = useState('');
 
   const processCsvText = (csvText: string) => {
     setError('');
     try {
-      const parsed = parseLuminorCsv(csvText, records);
+      const {format, rows: parsed} = parseBankStatement(csvText, records);
+      setDetectedFormat(format);
       setRows(parsed);
       const sel: Record<number, boolean> = {};
       const tgt: Record<number, string> = {};
@@ -51,11 +57,12 @@ export const BankImportModal: React.FC<BankImportModalProps> = ({
         .reduce((acc, r) => acc + r.sum, 0);
 
       setStatusMsg(
-        `Rasta ${parsed.length} operacijų. Įplaukos: ${formatEur(credits)}, išmokos: ${formatEur(debits)}.`
+        `Atpažintas formatas: ${BANK_FORMAT_LABELS[format]}. Rasta ${parsed.length} operacijų. Įplaukos: ${formatEur(credits)}, išmokos: ${formatEur(debits)}.`
       );
     } catch (err) {
+      setDetectedFormat(null);
       setError(
-        err instanceof Error ? err.message : 'Nepavyko perskaityti CSV failo.'
+        err instanceof Error ? err.message : 'Nepavyko perskaityti išrašo failo.'
       );
       setRows([]);
     }
@@ -122,7 +129,10 @@ export const BankImportModal: React.FC<BankImportModalProps> = ({
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
           <div>
             <span className="text-xs font-medium text-teal-700 dark:text-teal-400">
-              Banko išrašas · Luminor CSV
+              Banko išrašas ·{' '}
+              {detectedFormat
+                ? BANK_FORMAT_LABELS[detectedFormat]
+                : 'Luminor / Swedbank / SEB / Revolut / camt.053'}
             </span>
             <h2
               id="bank-modal-title"
@@ -142,18 +152,19 @@ export const BankImportModal: React.FC<BankImportModalProps> = ({
         </div>
 
         <p className="mb-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-          Luminor CSV failas apdorojamas tiesiogiai naršyklėje. Sistema
-          automatiškai randa sutampančias sumas su neapmokėtomis sąskaitomis ar
-          išlaidomis, kad tas pats mokėjimas nebūtų įskaičiuotas du kartus.
+          Banko išrašas (Luminor, Swedbank, SEB, Revolut CSV arba ISO 20022
+          camt.053 XML) apdorojamas tiesiogiai naršyklėje. Sistema automatiškai
+          atpažįsta formatą ir randa sutampančias sumas su sąskaitomis ar
+          išlaidomis.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800">
             <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>Pasirinkti Luminor CSV</span>
+            <span>Pasirinkti CSV / XML išrašą</span>
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xml,text/csv,application/xml,text/xml"
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];

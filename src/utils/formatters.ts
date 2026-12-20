@@ -404,7 +404,7 @@ export function generateInsights(records: AccountingRecord[]): SmartInsight[] {
   return insights.slice(0, 3);
 }
 
-function csvSafeCell(value: unknown): string {
+export function csvSafeCell(value: unknown): string {
   const raw = String(value ?? '');
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;

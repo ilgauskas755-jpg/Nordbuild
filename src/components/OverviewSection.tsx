@@ -11,6 +11,7 @@ import {
   FilePlus2,
   FileText,
   FileWarning,
+  Mail,
   Wallet,
 } from 'lucide-react';
 import React, {useMemo} from 'react';
@@ -68,11 +69,30 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
       (r) => r.type === 'income' && !r.paid && r.amount > 0
     );
     const total = unpaid.reduce((acc, r) => acc + r.amount, 0);
-    const overdue = unpaid
-      .filter((r) => getPaymentStatus(r) === 'overdue')
-      .reduce((acc, r) => acc + r.amount, 0);
-    return {count: unpaid.length, total, overdue};
+    const overdueRows = unpaid.filter((r) => getPaymentStatus(r) === 'overdue');
+    const overdue = overdueRows.reduce((acc, r) => acc + r.amount, 0);
+    return {count: unpaid.length, total, overdue, overdueRows};
   }, [periodRecords]);
+
+  const reminderMailHref = useMemo(() => {
+    if (receivables.overdueRows.length === 0) return '';
+    const first = receivables.overdueRows[0];
+    const subject = `Priminimas dėl sąskaitos apmokėjimo ${first.number || ''}`.trim();
+    const lines = [
+      'Sveiki,',
+      '',
+      `primename apie vėluojančią ${COMPANY_INFO.name} sąskaitą:`,
+      ...receivables.overdueRows.map(
+        (r) =>
+          `• ${r.number || r.title} — ${formatEur(r.amount)}${r.due_date ? ` (terminas: ${r.due_date})` : ''}`
+      ),
+      '',
+      'Jei apmokėjimas jau atliktas, prašome šio pranešimo nepaisyti.',
+      '',
+      `Pagarbiai,\n${COMPANY_INFO.name}`,
+    ];
+    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+  }, [receivables.overdueRows]);
 
   const recentRecords = useMemo(
     () =>
@@ -259,9 +279,21 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
           <strong className="my-2 block font-display text-2xl font-semibold tracking-tight text-rose-950 tabular-nums dark:text-white">
             {formatEur(receivables.total)}
           </strong>
-          <span className="text-xs text-rose-800/90 dark:text-rose-300">
-            {receivables.count} neapmokėtos sąskaitos · Spustelėkite peržiūrai
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-rose-800/90 dark:text-rose-300">
+              {receivables.count} neapmokėtos sąskaitos · Spustelėkite peržiūrai
+            </span>
+            {reminderMailHref && (
+              <a
+                href={reminderMailHref}
+                onClick={(e) => e.stopPropagation()}
+                className="no-print inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-rose-800 hover:bg-white dark:border-rose-700 dark:bg-rose-900/50 dark:text-rose-100"
+              >
+                <Mail className="h-3 w-3" aria-hidden="true" />
+                <span>Paruošti priminimą</span>
+              </a>
+            )}
+          </div>
         </button>
 
         <button

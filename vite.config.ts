@@ -130,16 +130,22 @@ export default defineConfig(() => {
           lang: 'lt',
           icons: [
             {
-              src: '/assets/aistudio/apple-touch-icon-v7_f281880e_f281880e.png',
-              sizes: '180x180',
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/assets/aistudio/icon_071b6652_071b6652.png',
+              src: '/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
             {
               src: '/icon.svg',
@@ -154,8 +160,13 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           navigateFallback: null,
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,woff,woff2}'],
-          globIgnores: ['**/pdf*', '**/downloads/**', 'index.html'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
+          globIgnores: [
+            '**/pdf*',
+            '**/downloads/**',
+            '**/preview-*_*.jpg',
+            'index.html',
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

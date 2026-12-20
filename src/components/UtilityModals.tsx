@@ -275,8 +275,8 @@ async function renderRecordTemplatePreviewBlob(
   if (typeof document === 'undefined') return null;
   const imgSrc =
     kind === 'act'
-      ? '/assets/aistudio/preview-act_6f2f9d6d_6f2f9d6d.jpg'
-      : '/assets/aistudio/preview-invoice_092be9e9_092be9e9.jpg';
+      ? '/assets/aistudio/preview-act.webp'
+      : '/assets/aistudio/preview-invoice.webp';
 
   const img = await new Promise<HTMLImageElement | null>((resolve) => {
     const el = new Image();
@@ -595,11 +595,11 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           setObjectUrl(createdUrl);
           setMimeType('image/png');
         } else if (kind === 'act') {
-          setObjectUrl('/assets/aistudio/preview-act_6f2f9d6d_6f2f9d6d.jpg');
-          setMimeType('image/jpeg');
+          setObjectUrl('/assets/aistudio/preview-act.webp');
+          setMimeType('image/webp');
         } else {
-          setObjectUrl('/assets/aistudio/preview-invoice_092be9e9_092be9e9.jpg');
-          setMimeType('image/jpeg');
+          setObjectUrl('/assets/aistudio/preview-invoice.webp');
+          setMimeType('image/webp');
         }
         setFilename(
           originalName || buildArchiveFilename(record, kind, originalName)
